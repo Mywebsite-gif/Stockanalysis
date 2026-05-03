@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockSeer — Stock Forecast</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6aff;
+    --accent2: #00e5b0;
+    --text: #f0f0f5;
+    --muted: #7070a0;
+    --up: #00e5b0;
+    --down: #ff5f7e;
+    --warn: #ffb547;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  .orb1, .orb2 {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.25;
+  }
+  .orb1 { width: 600px; height: 600px; background: var(--accent); top: -200px; right: -200px; }
+  .orb2 { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; left: -100px; }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  /* NAV */
+  nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4rem;
+    padding-top: 0.5rem;
+  }
+  .logo {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .logo span { color: var(--accent); }
+  .lang-toggle {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .lang-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Sora', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 5px 14px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .lang-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  /* HERO */
+  .hero { text-align: center; margin-bottom: 3rem; }
+  .hero-tag {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--accent2);
+    border: 1px solid rgba(0,229,176,0.25);
+    padding: 4px 14px;
+    border-radius: 99px;
+    margin-bottom: 1.25rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    margin-bottom: 1rem;
+  }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 300;
+    max-width: 480px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+
+  /* SEARCH */
+  .search-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .search-row {
+    display: flex;
+    gap: 10px;
+  }
+  .search-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    font-size: 0.95rem;
+    padding: 0.85rem 1.2rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus { border-color: var(--accent); }
+  .search-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    cursor: pointer;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 0.85rem 1.5rem;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .search-btn:hover { background: #6a58f0; transform: translateY(-1px); }
+  .search-btn:active { transform: translateY(0); }
+  .search-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .examples {
+    margin-top: 0.85rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ex-label { font-size: 0.75rem; color: var(--muted); padding: 4px 0; align-self: center; }
+  .ex-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    padding: 4px 12px;
+    transition: all 0.15s;
+  }
+  .ex-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* RESULT */
+  #resultArea { display: none; }
+  #resultArea.show { display: block; animation: fadeUp 0.4s ease; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 1.25rem;
+  }
+  .company-icon {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .ticker-pill {
+    background: rgba(124,106,255,0.15);
+    border: 1px solid rgba(124,106,255,0.3);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+  .trend-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+  .trend-bull { background: rgba(0,229,176,0.12); border: 1px solid rgba(0,229,176,0.3); color: var(--up); }
+  .trend-bear { background: rgba(255,95,126,0.12); border: 1px solid rgba(255,95,126,0.3); color: var(--down); }
+  .trend-neutral { background: rgba(255,181,71,0.12); border: 1px solid rgba(255,181,71,0.3); color: var(--warn); }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .panel-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1rem;
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+  .metric {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+  }
+  .metric-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
+  .metric-value { font-size: 1.3rem; font-weight: 600; }
+  .metric-value.up { color: var(--up); }
+  .metric-value.dn { color: var(--down); }
+
+  /* BARS */
+  .day-bar-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 8px; font-size: 0.82rem;
+  }
+  .day-name { min-width: 44px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 0.75rem; }
+  .bar-track {
+    flex: 1; height: 22px;
+    background: var(--surface2);
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width 0.8s cubic-bezier(0.16,1,0.3,1); }
+  .day-pct { min-width: 52px; text-align: right; font-weight: 600; font-family: 'DM Mono', monospace; font-size: 0.8rem; }
+
+  /* CONFIDENCE */
+  .conf-row { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; }
+  .conf-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 99px; margin: 0 12px; overflow: hidden; }
+  .conf-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.8s ease; }
+
+  /* ANALYSIS */
+  .analysis-text {
+    font-size: 0.92rem;
+    line-height: 1.75;
+    color: #c0c0d8;
+    font-weight: 300;
+  }
+
+  /* ANALYSTS */
+  .analyst-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+  .analyst-row:last-child { border-bottom: none; }
+  .analyst-firm { color: var(--text); }
+  .analyst-rating { font-weight: 600; font-family: 'DM Mono', monospace; font-size: 0.78rem; }
+  .r-buy { color: var(--up); }
+  .r-hold { color: var(--warn); }
+  .r-sell { color: var(--down); }
+
+  /* LOADING */
+  .loading-state { text-align: center; padding: 3rem 1rem; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { color: var(--muted); font-size: 0.88rem; }
+
+  /* DISCLAIMER */
+  .disclaimer {
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 2rem;
+    line-height: 1.6;
+    padding: 0 1rem;
+  }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    margin-top: 4rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  @media (max-width: 500px) {
+    .search-row { flex-direction: column; }
+    .search-btn { width: 100%; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="orb1"></div>
+<div class="orb2"></div>
+
+<div class="wrapper">
+  <nav>
+    <div class="logo">Stock<span>Seer</span></div>
+    <div class="lang-toggle">
+      <button class="lang-btn" onclick="setLang('en')" id="btn-en">EN</button>
+      <button class="lang-btn active" onclick="setLang('bn')" id="btn-bn">বাং</button>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <div class="hero-tag" id="hero-tag">AI-Powered • Real-Time Data</div>
+    <h1 id="hero-title">আগামী সপ্তাহে শেয়ার <em>কোথায় যাবে?</em></h1>
+    <p id="hero-sub">কোম্পানির নাম দিন — AI real-time ডেটা ও analyst রেটিং বিশ্লেষণ করে পূর্বাভাস দেবে।</p>
+  </div>
+
+  <div class="search-card">
+    <div class="search-row">
+      <input class="search-input" id="companyInput" type="text" placeholder="Apple, Tesla, Reliance..." />
+      <button class="search-btn" id="analyzeBtn" onclick="analyze()" id="searchBtnText">বিশ্লেষণ করুন →</button>
+    </div>
+    <div class="examples">
+      <span class="ex-label" id="try-label">Try:</span>
+      <span class="ex-chip" onclick="quickSearch('Apple')">Apple</span>
+      <span class="ex-chip" onclick="quickSearch('Tesla')">Tesla</span>
+      <span class="ex-chip" onclick="quickSearch('Microsoft')">Microsoft</span>
+      <span class="ex-chip" onclick="quickSearch('Nvidia')">Nvidia</span>
+      <span class="ex-chip" onclick="quickSearch('Samsung')">Samsung</span>
+    </div>
+  </div>
+
+  <div id="resultArea"></div>
+
+  <div class="disclaimer" id="disclaimer">
+    ⚠️ <span id="disc-text">এই পূর্বাভাস শুধুমাত্র তথ্যমূলক উদ্দেশ্যে। শেয়ার বাজারে বিনিয়োগে ঝুঁকি আছে। বিনিয়োগের আগে বিশেষজ্ঞের পরামর্শ নিন।</span>
+  </div>
+
+  <footer>StockSeer — powered by Claude AI</footer>
+</div>
+
+<script>
+const strings = {
+  en: {
+    heroTag: 'AI-Powered • Real-Time Data',
+    heroTitle: 'Where will the stock go <em>next week?</em>',
+    heroSub: 'Enter a company name — AI analyzes real-time data and analyst ratings to forecast.',
+    searchPlaceholder: 'Apple, Tesla, Reliance...',
+    searchBtn: 'Analyze →',
+    tryLabel: 'Try:',
+    analyzing: 'Analyzing with AI...',
+    disclaimer: 'This forecast is for informational purposes only. Investing in stocks involves risk. Please consult a financial advisor before investing.',
+    panelForecast: 'Next 5 Days Forecast',
+    panelAnalysis: 'AI Analysis',
+    panelAnalysts: 'Analyst Ratings',
+    currentPrice: 'Current Price',
+    weeklyChange: 'Weekly Forecast',
+    weekHigh: '52-Week High',
+    analystTarget: 'Analyst Target',
+    confidence: 'Confidence',
+    riskLow: 'Low Risk', riskMed: 'Medium Risk', riskHigh: 'High Risk',
+    days: ['Mon','Tue','Wed','Thu','Fri'],
+    bull: 'Bullish ↑', bear: 'Bearish ↓', neutral: 'Neutral →',
+    totalForecast: 'Total Weekly Forecast',
+  },
+  bn: {
+    heroTag: 'AI চালিত • রিয়েল-টাইম ডেটা',
+    heroTitle: 'আগামী সপ্তাহে শেয়ার <em>কোথায় যাবে?</em>',
+    heroSub: 'কোম্পানির নাম দিন — AI real-time ডেটা ও analyst রেটিং বিশ্লেষণ করে পূর্বাভাস দেবে।',
+    searchPlaceholder: 'Apple, Tesla, Reliance...',
+    searchBtn: 'বিশ্লেষণ করুন →',
+    tryLabel: 'চেষ্টা করুন:',
+    analyzing: 'AI বিশ্লেষণ চলছে...',
+    disclaimer: 'এই পূর্বাভাস শুধুমাত্র তথ্যমূলক উদ্দেশ্যে। শেয়ার বাজারে বিনিয়োগে ঝুঁকি আছে। বিনিয়োগের আগে বিশেষজ্ঞের পরামর্শ নিন।',
+    panelForecast: 'আগামী ৫ কার্যদিবসের পূর্বাভাস',
+    panelAnalysis: 'AI বিশ্লেষণ',
+    panelAnalysts: 'Analyst রেটিং',
+    currentPrice: 'বর্তমান মূল্য',
+    weeklyChange: 'সাপ্তাহিক পূর্বাভাস',
+    weekHigh: '৫২ সপ্তাহ high',
+    analystTarget: 'Analyst লক্ষ্যমাত্রা',
+    confidence: 'আত্মবিশ্বাস',
+    riskLow: 'কম ঝুঁকি', riskMed: 'মাঝারি ঝুঁকি', riskHigh: 'বেশি ঝুঁকি',
+    days: ['সোম','মঙ্গল','বুধ','বৃহ','শুক্র'],
+    bull: 'Bullish ↑', bear: 'Bearish ↓', neutral: 'Neutral →',
+    totalForecast: 'মোট সাপ্তাহিক পূর্বাভাস',
+  }
+};
+
+let lang = 'bn';
+let lastData = null;
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('btn-en').classList.toggle('active', l==='en');
+  document.getElementById('btn-bn').classList.toggle('active', l==='bn');
+  const s = strings[l];
+  document.getElementById('hero-tag').textContent = s.heroTag;
+  document.getElementById('hero-title').innerHTML = s.heroTitle;
+  document.getElementById('hero-sub').textContent = s.heroSub;
+  document.getElementById('companyInput').placeholder = s.searchPlaceholder;
+  document.getElementById('analyzeBtn').textContent = s.searchBtn;
+  document.getElementById('try-label').textContent = s.tryLabel;
+  document.getElementById('disc-text').textContent = s.disclaimer;
+  if (lastData) renderResult(lastData);
+}
+
+function quickSearch(name) {
+  document.getElementById('companyInput').value = name;
+  analyze();
+}
+
+async function analyze() {
+  const name = document.getElementById('companyInput').value.trim();
+  if (!name) return;
+  const area = document.getElementById('resultArea');
+  const s = strings[lang];
+  area.className = 'show';
+  area.innerHTML = `<div class="loading-state"><div class="spinner"></div><p class="loading-text">${s.analyzing}</p></div>`;
+  document.getElementById('analyzeBtn').disabled = true;
+
+  const today = new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  const prompt = `You are a stock market analyst. Search the web for the latest real stock data for "${name}" as of ${today}.
+
+Return ONLY a raw JSON object with no markdown, no backticks, no explanation:
+{
+  "company": "Full Company Name",
+  "ticker": "TICKER",
+  "exchange": "Exchange",
+  "currentPrice": 123.45,
+  "currency": "USD",
+  "high52w": 150.00,
+  "analystTarget": 160.00,
+  "weeklyChangePct": 2.3,
+  "confidence": 67,
+  "trend": "bullish",
+  "summaryEN": "2-3 sentences in English explaining why the stock may go up or down next week based on real recent news.",
+  "summaryBN": "2-3 sentences in Bangla explaining why the stock may go up or down next week based on real recent news.",
+  "days": [
+    {"changePct": 0.8},
+    {"changePct": -0.3},
+    {"changePct": 1.1},
+    {"changePct": 0.5},
+    {"changePct": -0.2}
+  ],
+  "riskLevel": "medium",
+  "analysts": [
+    {"firm": "Firm Name", "rating": "Buy", "target": 170}
+  ]
+}
+analysts array: include 3-5 real analyst firms with current ratings. trend = "bullish"/"bearish"/"neutral". riskLevel = "low"/"medium"/"high".`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1200,
+        tools: [{type:'web_search_20250305',name:'web_search'}],
+        messages: [{role:'user',content:prompt}]
+      })
+    });
+    const data = await res.json();
+    const text = data.content.map(i=>i.type==='text'?i.text:'').join('');
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('No JSON found');
+    const d = JSON.parse(match[0]);
+    lastData = d;
+    renderResult(d);
+  } catch(e) {
+    area.innerHTML = `<div class="panel" style="text-align:center;color:#ff5f7e;padding:2rem;">
+      ${lang==='bn'?'তথ্য আনতে সমস্যা হয়েছে। আবার চেষ্টা করুন।':'Failed to fetch data. Please try again.'}</div>`;
+  }
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+function renderResult(d) {
+  const area = document.getElementById('resultArea');
+  const s = strings[lang];
+  const isUp = d.weeklyChangePct >= 0;
+  const trendClass = d.trend === 'bullish' ? 'trend-bull' : d.trend === 'bearish' ? 'trend-bear' : 'trend-neutral';
+  const trendLabel = d.trend === 'bullish' ? s.bull : d.trend === 'bearish' ? s.bear : s.neutral;
+  const riskLabel = d.riskLevel === 'low' ? s.riskLow : d.riskLevel === 'high' ? s.riskHigh : s.riskMed;
+  const riskColor = d.riskLevel === 'low' ? 'var(--up)' : d.riskLevel === 'high' ? 'var(--down)' : 'var(--warn)';
+  const summary = lang === 'bn' ? d.summaryBN : d.summaryEN;
+  const initials = d.company.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const maxAbs = Math.max(...d.days.map(x=>Math.abs(x.changePct)), 0.1);
+
+  const dayBars = d.days.map((day, i) => {
+    const pct = day.changePct;
+    const w = Math.min(Math.abs(pct)/maxAbs*100, 100).toFixed(1);
+    const color = pct >= 0 ? 'var(--up)' : 'var(--down)';
+    const sign = pct >= 0 ? '+' : '';
+    return `<div class="day-bar-row">
+      <span class="day-name">${s.days[i]}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${color};"></div></div>
+      <span class="day-pct" style="color:${color};">${sign}${Number(pct).toFixed(2)}%</span>
+    </div>`;
+  }).join('');
+
+  const analystRows = (d.analysts||[]).map(a => {
+    const rClass = a.rating==='Buy'||a.rating==='Strong Buy'?'r-buy':a.rating==='Sell'||a.rating==='Strong Sell'?'r-sell':'r-hold';
+    return `<div class="analyst-row">
+      <span class="analyst-firm">${a.firm}</span>
+      <span class="analyst-rating ${rClass}">${a.rating}${a.target?' — '+d.currency+a.target:''}</span>
+    </div>`;
+  }).join('');
+
+  const totalPct = d.days.reduce((sum,x)=>sum+x.changePct,0);
+  const totalSign = totalPct >= 0 ? '+' : '';
+
+  area.innerHTML = `
+    <div class="result-header">
+      <div class="company-icon">${initials}</div>
+      <div style="flex:1;">
+        <div style="font-size:1.1rem;font-weight:600;letter-spacing:-0.02em;">${d.company}</div>
+        <div style="font-size:0.8rem;color:var(--muted);margin-top:2px;">${d.exchange}</div>
+      </div>
+      <span class="ticker-pill">${d.ticker}</span>
+      <span class="trend-pill ${trendClass}">${trendLabel}</span>
+    </div>
+
+    <div class="panel">
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">${s.currentPrice}</div>
+          <div class="metric-value">${d.currency} ${Number(d.currentPrice).toLocaleString()}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">${s.weeklyChange}</div>
+          <div class="metric-value ${isUp?'up':'dn'}">${isUp?'+':''}${Number(d.weeklyChangePct).toFixed(2)}%</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">${s.weekHigh}</div>
+          <div class="metric-value">${d.currency} ${Number(d.high52w).toLocaleString()}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">${s.analystTarget}</div>
+          <div class="metric-value up">${d.currency} ${Number(d.analystTarget).toLocaleString()}</div>
+        </div>
+      </div>
+
+      <div class="panel-label">${s.panelForecast}</div>
+      ${dayBars}
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+        <div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px;">${s.totalForecast}</div>
+          <div style="font-size:1.6rem;font-weight:700;color:${totalPct>=0?'var(--up)':'var(--down)'};">${totalSign}${totalPct.toFixed(2)}%</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px;">${s.confidence}</div>
+          <div style="font-size:1.1rem;font-weight:600;">${d.confidence}%</div>
+          <div class="conf-track" style="margin:6px 0 0;"><div class="conf-fill" style="width:${d.confidence}%;"></div></div>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:0.82rem;">
+        <span style="color:var(--muted);">${lang==='bn'?'ঝুঁকির মাত্রা':'Risk Level'}</span>
+        <span style="font-weight:600;color:${riskColor};">${riskLabel}</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">${s.panelAnalysis}</div>
+      <p class="analysis-text">${summary}</p>
+    </div>
+
+    ${analystRows ? `<div class="panel">
+      <div class="panel-label">${s.panelAnalysts}</div>
+      ${analystRows}
+    </div>` : ''}
+  `;
+  area.className = 'show';
+}
+
+document.getElementById('companyInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+
+setLang('bn');
+</script>
+</body>
+</html>
